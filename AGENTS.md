@@ -651,9 +651,9 @@ export async function generateStaticParams() {
 - **Native HTML** sends `application/x-www-form-urlencoded` to `/api/contact?locale={locale}`. A 303 redirects to the localized contact page with `?status=success#contact-result` or `?status=error#contact-result`. Validate the locale against the routing configuration and fall back to Spanish. Never put contact fields or raw errors in URLs.
 - Reject unsupported content types with 415 and reject submissions marked cross-site by the browser. Both supported formats share the same validation and SMTP path.
 - **Rate limiting**: 5 requests per 15 minutes per IP
-- **Input sanitization**: Trim and limit name, subject and message. Validate the email and escape all fields for HTML.
+- **Input sanitization**: Trim and limit name, subject and message. Accept a single mailbox with a dot-atom local part (up to 64 ASCII characters) and a dotted domain. Check the 254-character limit before and after converting internationalized domains to ASCII. Keep the validated Reply-To address separate from the escaped HTML text and encoded mailto link.
 - **Consent validation**: Require a boolean `true` for JSON or one `consent=true` field for native HTML.
-- **Transport**: Nodemailer 10 via SMTP. Use its named `createTransport` export and bundled SMTP types. The separate `@types/nodemailer` package is no longer needed. SMTP environment variables are unchanged.
+- **Transport**: Nodemailer 10 via SMTP with bundled types. Port 465 uses implicit TLS and port 587 requires STARTTLS before authentication. Both verify certificates and require TLS 1.2 or newer. Allow 10 seconds for connection setup, 5 seconds for the greeting and 30 seconds of socket inactivity. Test both ports against a local SMTP server with valid and untrusted certificates, including refusal of STARTTLS on 587.
 
 ### Form Handling Pattern
 
@@ -736,7 +736,7 @@ NEXT_PUBLIC_GADS_ID=AW-XXXXXXXXXXX   # Google Ads Conversion ID (starts with AW-
 
 # SMTP (Contact form)
 SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465              # 465 = SSL, 587 = TLS
+SMTP_PORT=465              # 465 = implicit TLS, 587 = mandatory STARTTLS
 SMTP_USER=your@email.com   # Sender email / Gmail account
 SMTP_PASS=your-app-password # Gmail App Password (not account password)
 CONTACT_TO_EMAIL=recipient@email.com # Where contact form emails are delivered

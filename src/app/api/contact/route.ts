@@ -1,3 +1,5 @@
+import { domainToASCII } from 'node:url';
+
 import { NextRequest, NextResponse } from 'next/server';
 
 import { hasLocale } from 'next-intl';
@@ -18,17 +20,31 @@ interface NodemailerError extends Error {
 
 // Field length limits
 const MAX_NAME_LENGTH = 100;
+const MAX_EMAIL_LENGTH = 254;
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_MESSAGE_LENGTH = 5000;
+const EMAIL_ATOM = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+$/i;
+const DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+function isValidEmail(address: string): boolean {
+  if (address.length > MAX_EMAIL_LENGTH) return false;
+
+  const [local, domain, extra] = address.split('@');
+  if (!local || !domain || extra !== undefined || local.length > 64) return false;
+  if (!local.split('.').every(part => EMAIL_ATOM.test(part))) return false;
+  if (!/^[\p{L}\p{M}\p{N}.-]+$/u.test(domain) || !domain.includes('.')) return false;
+
+  const asciiDomain = domainToASCII(domain);
+  if (local.length + 1 + asciiDomain.length > MAX_EMAIL_LENGTH) return false;
+  return asciiDomain.split('.').every(label => DOMAIN_LABEL.test(label));
+}
 
 // Validate and get environment variables
 function getEmailConfig() {
-  const smtpUser = process.env.SMTP_USER;
-
   const requiredVars = {
     smtpHost: process.env.SMTP_HOST,
     smtpPort: process.env.SMTP_PORT,
-    smtpUser: smtpUser,
+    smtpUser: process.env.SMTP_USER,
     smtpPass: process.env.SMTP_PASS,
     toEmail: process.env.CONTACT_TO_EMAIL,
   };
@@ -38,15 +54,12 @@ function getEmailConfig() {
     throw new Error('Missing SMTP_HOST');
   }
 
-  // Validate SMTP port (587 for TLS, 465 for SSL)
-  const port = parseInt(requiredVars.smtpPort || '', 10);
-  if (!requiredVars.smtpPort || (port !== 587 && port !== 465)) {
-    throw new Error('SMTP_PORT must be 587 (TLS) or 465 (SSL)');
+  if (requiredVars.smtpPort !== '587' && requiredVars.smtpPort !== '465') {
+    throw new Error('SMTP_PORT must be 587 (STARTTLS) or 465 (implicit TLS)');
   }
+  const port = Number(requiredVars.smtpPort);
 
-  // Validate email format
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!requiredVars.smtpUser || !emailRegex.test(requiredVars.smtpUser)) {
+  if (!requiredVars.smtpUser || !isValidEmail(requiredVars.smtpUser)) {
     throw new Error('Invalid SMTP_USER email format');
   }
 
@@ -54,22 +67,17 @@ function getEmailConfig() {
     throw new Error('Missing SMTP_PASS');
   }
 
-  if (!requiredVars.toEmail || !emailRegex.test(requiredVars.toEmail)) {
+  if (!requiredVars.toEmail || !isValidEmail(requiredVars.toEmail)) {
     throw new Error('Invalid CONTACT_TO_EMAIL format');
   }
 
   return {
     host: requiredVars.smtpHost,
-    port: port,
-    secure: port === 465, // SSL for port 465, TLS for port 587
+    port,
     auth: {
       user: requiredVars.smtpUser,
       pass: requiredVars.smtpPass,
     },
-    tls: port === 587 ? {
-      rejectUnauthorized: true, // Reject unauthorized certificates
-      minVersion: 'TLSv1.2' as const,
-    } : undefined,
     fromEmail: requiredVars.smtpUser, // Use SMTP_USER as sender
     toEmail: requiredVars.toEmail,
   };
@@ -78,19 +86,23 @@ function getEmailConfig() {
 // Create nodemailer transporter (created once, reused)
 let transporter: Transporter<SMTPSentMessageInfo, SMTPTransportOptions> | null = null;
 
-function getTransporter(): Transporter<SMTPSentMessageInfo, SMTPTransportOptions> {
+function getTransporter(
+  config: ReturnType<typeof getEmailConfig>
+): Transporter<SMTPSentMessageInfo, SMTPTransportOptions> {
   if (transporter) {
     return transporter;
   }
 
-  const config = getEmailConfig();
-
   transporter = createTransport({
     host: config.host,
     port: config.port,
-    secure: config.secure,
+    secure: config.port === 465,
+    requireTLS: config.port === 587,
     auth: config.auth,
-    ...(config.tls && { tls: config.tls }),
+    tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2' },
+    connectionTimeout: 10_000,
+    greetingTimeout: 5_000,
+    socketTimeout: 30_000,
   } satisfies SMTPTransportOptions);
 
   return transporter;
@@ -232,9 +244,8 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
       );
     }
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
+    const replyEmail = email.trim();
+    if (!isValidEmail(replyEmail)) {
       return NextResponse.json(
         { error: 'Invalid email address' },
         { status: 400 }
@@ -243,7 +254,8 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
 
     // Sanitize all user inputs for HTML output
     const safeName = sanitizeHtml(sanitizedName);
-    const safeEmail = sanitizeHtml(email.trim());
+    const safeEmail = sanitizeHtml(replyEmail);
+    const mailtoAddress = encodeURIComponent(replyEmail).replace('%40', '@');
     const safeSubject = sanitizeHtml(sanitizedSubject);
     const safeMessage = sanitizeHtml(sanitizedMessage);
 
@@ -276,7 +288,7 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
     // Get transporter
     let transport;
     try {
-      transport = getTransporter();
+      transport = getTransporter(emailConfig);
     } catch (transportError) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Transport creation error:', transportError instanceof Error ? transportError.message : 'Unknown error');
@@ -292,15 +304,15 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
       const info = await transport.sendMail({
         from: emailConfig.fromEmail,
         to: emailConfig.toEmail,
-        replyTo: safeEmail,
-        subject: `Nouveau message de ${safeName} - ${safeSubject}`,
+        replyTo: { name: '', address: replyEmail },
+        subject: `Nouveau message de ${sanitizedName} - ${sanitizedSubject}`.replace(/[\r\n]+/g, ' '),
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
             <h2 style="color: #333;">Nouveau message depuis le formulaire de contact ANAE</h2>
             
             <div style="background: #f5f5f5; padding: 20px; border-radius: 5px; margin: 20px 0;">
               <p><strong>Nom:</strong> ${safeName}</p>
-              <p><strong>Email:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></p>
+              <p><strong>Email:</strong> <a href="mailto:${mailtoAddress}">${safeEmail}</a></p>
               <p><strong>Sujet:</strong> ${safeSubject}</p>
             </div>
             
