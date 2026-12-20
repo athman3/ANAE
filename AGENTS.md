@@ -113,7 +113,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
 │   ├── email/                       # signature-{ar,en,es,fr}.html use logo_color.png
 │   └── images/
 │       ├── blog/                   # Original artwork, cover.webp for the article and share.jpg for link previews
-│       ├── hero/                   # hero.jpg + hero.mp4
+│       ├── hero/                   # hero-av1.mp4, hero.mp4 (H.264 fallback), hero.webp (poster), hero.jpg
 │       ├── home/                   # Homepage section images
 │       ├── icons/                  # bizum-logo.svg, paypal-logo.svg, santander-icon.svg, santander-logo.svg
 │       ├── logos/                  # logo_color.svg (master), logo.svg (white vector), logo_color.png (email signatures)
@@ -157,7 +157,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   │   ├── Navigation.tsx      # "use client"; fixed nav (z-70); transparent on home hero, white on scroll; mobile hamburger; LanguageSelector; DonateButton
     │        │   └── AssociationDropdown.tsx # Radix DropdownMenu; links: /about, /about/gallery, /contribute
     │   ├── Hero/
-    │   │   ├── HeroSection.tsx     # "use client"; fullscreen video hero
+    │   │   ├── HeroSection.tsx     # "use client"; fullscreen video hero, AV1 first with explicit codec, then H.264 fallback
     │   │   ├── BackgroundLayer.tsx # memo'd; <video autoPlay muted loop playsInline> + gradient overlay
     │   │   ├── HeroSummary.tsx
     │   │   ├── ScrollHint.tsx

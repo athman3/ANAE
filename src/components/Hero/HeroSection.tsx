@@ -8,6 +8,10 @@ import type { HeroCopy, HeroStat } from "./types";
 
 const HERO_VIDEO_SOURCES: VideoSource[] = [
     {
+        src: "/images/hero/hero-av1.mp4",
+        type: 'video/mp4; codecs="av01.0.08M.08"',
+    },
+    {
         src: "/images/hero/hero.mp4",
         type: "video/mp4",
     },
