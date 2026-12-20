@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+
+import { hasLocale } from 'next-intl';
 import nodemailer from 'nodemailer';
+
+import { getPathname } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
 import { sanitizeHtml, sanitizeEmailContent } from '@/lib/utils/sanitizeHtml';
 import { checkRateLimit, getClientIP } from '@/lib/utils/rateLimit';
 
@@ -90,8 +95,50 @@ function getTransporter(): nodemailer.Transporter {
   return transporter;
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const contentType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const isForm = contentType === 'application/x-www-form-urlencoded';
+
+  if (!isForm && contentType !== 'application/json') {
+    return NextResponse.json({ error: 'Unsupported content type' }, { status: 415 });
+  }
+
+  const response = await submitContact(request, isForm);
+  if (!isForm) return response;
+
+  const requestedLocale = request.nextUrl.searchParams.get('locale');
+  const locale = hasLocale(routing.locales, requestedLocale) ? requestedLocale : routing.defaultLocale;
+  const path = getPathname({ locale, href: '/contact' });
+  const status = response.ok ? 'success' : 'error';
+
+  return new NextResponse(null, {
+    status: 303,
+    headers: {
+      Location: `${path}?status=${status}#contact-result`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+async function readContactBody(request: NextRequest, isForm: boolean): Promise<unknown> {
+  if (!isForm) return request.json();
+
+  const form = await request.formData();
+  return {
+    name: form.get('name'),
+    email: form.get('email'),
+    subject: form.get('subject'),
+    message: form.get('message'),
+    consent: form.getAll('consent').length === 1 && form.get('consent') === 'true',
+  };
+}
+
+async function submitContact(request: NextRequest, isForm: boolean): Promise<NextResponse> {
   try {
+    if (request.headers.get('sec-fetch-site') === 'cross-site') {
+      return NextResponse.json({ error: 'Cross-site submission rejected' }, { status: 403 });
+    }
+
     // Rate limiting check
     const clientIP = getClientIP(request);
     const rateLimit = checkRateLimit(clientIP);
@@ -113,9 +160,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Parse and validate request body
-    let body;
+    let body: unknown;
     try {
-      body = await request.json();
+      body = await readContactBody(request, isForm);
     } catch {
       return NextResponse.json(
         { error: 'Invalid request body' },
@@ -123,7 +170,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, subject, message, consent } = body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const { name, email, subject, message, consent } = body as Record<string, unknown>;
 
     // Validate required fields
     if (!name || !email || !subject || !message) {

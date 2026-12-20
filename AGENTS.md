@@ -115,7 +115,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │       │   └── gallery/page.tsx # Gallery - "Coming Soon" page
     │       ├── article/
     │       │   └── [slug]/page.tsx # Blog post (MDXRemote, generateStaticParams, ReadingProgressBar, Article JSON-LD)
-    │       ├── contact/page.tsx    # Contact page (Server Component, ContactSection, ContactPage JSON-LD)
+    │       ├── contact/page.tsx    # Server Component with ContactPage JSON-LD and localized success/error feedback after native POST
     │       ├── cookies/
     │       │   ├── page.tsx        # Cookies policy (Server Component, full i18n content, cookie inventory table, RevokeConsentButton)
     │       │   └── RevokeConsentButton.tsx # "use client"; revokes cookie consent from localStorage + calls gtag consent update
@@ -124,7 +124,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   ├── resources/page.tsx  # Resources Directory page (Server Component); builds search index across all 4 locales; generates JSON-LD ItemList (schema.org types per category: GovernmentOffice, LegalService, MedicalOrganization, etc.); passes ssrContent (all resources grouped by category as <section>/<article>) to DirectorySection for Google indexing; hash-based category sync via DirectorySection
     │       └── contribute/page.tsx # Contribute page (Server Component, 4 sections)
     ├── app/api/
-    │   └── contact/route.ts        # POST only; rate limiting (5 req/15min), sanitization, consent validation, nodemailer SMTP
+    │   └── contact/route.ts        # JSON and URL-encoded POST with shared consent checks, rate limiting, sanitization and SMTP
     ├── components/
     │   ├── CookieBanner.tsx        # "use client"; RGPD cookie consent banner; localStorage persistence; Google Consent Mode v2 gtag update; accept/reject buttons
     │   ├── RTLProvider.tsx         # "use client"; useLayoutEffect to set html dir + lang on pathname change
@@ -151,7 +151,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   │   ├── BlogConsularMap.tsx # "use client"; lazy wrapper (next/dynamic, ssr:false) for SpainConsularMap; skeleton loading state; wrapped in not-prose div; used in MDX via <BlogConsularMap />
     │   │   └── ReadingProgressBar.tsx # "use client"; fixed progress bar; MutationObserver + requestAnimationFrame
     │   ├── Contact/
-    │   │   └── ContactSection.tsx  # "use client"; controlled form + fetch /api/contact; privacy consent checkbox; success/error states; auto-reset after 5s
+    │   │   └── ContactSection.tsx  # Controlled JSON submission with native POST fallback, required consent and translated feedback
     │   ├── Directory/
      │   │   ├── DirectorySection.tsx # "use client"; main layout for resources; accepts ssrContent?: ReactNode (hidden via JS at mount for SEO); initialises activeCategory from window.location.hash; syncs hash on category change; handles popstate for browser back/forward; renders SpainConsularMap when activeCategory === 'consulates' and no search query
 │   │   ├── DirectorySectionClient.tsx # Thin "use client" wrapper that imports DirectorySection; allows resources/page.tsx (Server Component) to pass ssrContent ReactNode across the server/client boundary
@@ -639,9 +639,12 @@ export async function generateStaticParams() {
 ### Contact Form (`/api/contact`)
 
 - **Method**: POST only
+- **JavaScript** sends `application/json` to `/api/contact` and expects a JSON response.
+- **Native HTML** sends `application/x-www-form-urlencoded` to `/api/contact?locale={locale}`. A 303 redirects to the localized contact page with `?status=success#contact-result` or `?status=error#contact-result`. Validate the locale against the routing configuration and fall back to Spanish. Never put contact fields or raw errors in URLs.
+- Reject unsupported content types with 415 and reject submissions marked cross-site by the browser. Both supported formats share the same validation and SMTP path.
 - **Rate limiting**: 5 requests per 15 minutes per IP
-- **Input sanitization**: `sanitizeHtml()` + `sanitizeEmailContent()` on all fields
-- **Consent validation**: `consent: true` required in request body (RGPD)
+- **Input sanitization**: Trim and limit name, subject and message. Validate the email and escape all fields for HTML.
+- **Consent validation**: Require a boolean `true` for JSON or one `consent=true` field for native HTML.
 - **Transport**: nodemailer via SMTP (see environment variables)
 
 ### Form Handling Pattern
@@ -658,7 +661,11 @@ const handleSubmit = async (e: React.FormEvent) => {
   setError(null);
 
   try {
-    const res = await fetch('/api/contact', { method: 'POST', body: JSON.stringify(data) });
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
     if (!res.ok) throw new Error();
     setIsSubmitted(true);
     setTimeout(() => setIsSubmitted(false), 5000); // Auto-reset after 5s
@@ -820,7 +827,7 @@ Google Analytics 4, Google Ads, and Google Tag Manager domains are whitelisted i
 
 ### Contact Form Consent
 
-The contact form (`ContactSection.tsx`) includes a mandatory privacy policy consent checkbox (RGPD Article 7). The server-side API route (`/api/contact`) validates that `consent: true` is present in the request body before processing.
+The contact form (`ContactSection.tsx`) includes a required checkbox with `name="consent"` and `value="true"`. Keep `method="post"` and the explicit API action on the HTML form so it works before hydration and with JavaScript disabled. The API validates consent for both submission formats before sending mail.
 
 ### Legal Pages
 

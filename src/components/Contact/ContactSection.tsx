@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
-import { useTranslations } from "next-intl";
-import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useLocale, useTranslations } from "next-intl";
 import { Mail, Phone, MapPin, Send, CheckCircle, MessageCircle, Copy, Check } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
 import { SOCIAL_LINKS } from "@/lib/constants/socialLinks";
+import { cn } from "@/lib/utils";
 
 interface ContactInfo {
   icon: React.ComponentType<{ className?: string }>;
@@ -23,10 +25,16 @@ interface ContactFormData {
   message: string;
 }
 
-export default function ContactSection() {
+type ContactStatus = "success" | "error" | null;
+
+interface ContactSectionProps {
+  initialStatus: ContactStatus;
+}
+
+export default function ContactSection({ initialStatus }: ContactSectionProps) {
   const t = useTranslations("contact");
-  const pathname = usePathname();
-  const isRTL = pathname.startsWith('/ar');
+  const locale = useLocale();
+  const isRTL = locale === "ar";
   const [formData, setFormData] = useState<ContactFormData>({
     name: "",
     email: "",
@@ -34,11 +42,16 @@ export default function ContactSection() {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<ContactStatus>(initialStatus);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [consentError, setConsentError] = useState(false);
+
+  useEffect(() => {
+    if (status !== "success") return;
+    const timeout = window.setTimeout(() => setStatus(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [status]);
   
   // En RTL, on inverse l'ordre pour compenser le rtl:space-x-reverse
   const socialLinks = useMemo(
@@ -100,7 +113,7 @@ export default function ContactSection() {
     }
 
     setIsSubmitting(true);
-    setError(null);
+    setStatus(null);
     setConsentError(false);
 
     try {
@@ -112,13 +125,12 @@ export default function ContactSection() {
         body: JSON.stringify({ ...formData, consent: consentAccepted }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to send message');
+      if (!response.ok || (await response.json()).success !== true) {
+        setStatus("error");
+        return;
       }
 
-      setIsSubmitted(true);
+      setStatus("success");
       setFormData({
         name: "",
         email: "",
@@ -126,10 +138,8 @@ export default function ContactSection() {
         message: "",
       });
       setConsentAccepted(false);
-
-      setTimeout(() => setIsSubmitted(false), 5000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send message');
+      setStatus("error");
       if (process.env.NODE_ENV === 'development') {
         console.error('Error submitting form:', err);
       }
@@ -139,7 +149,7 @@ export default function ContactSection() {
   }, [formData, consentAccepted]);
 
   return (
-    <section className="relative min-h-screen overflow-hidden bg-background">
+    <section lang={locale} dir={isRTL ? "rtl" : "ltr"} className="relative min-h-screen overflow-hidden bg-background">
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         {/* Header Section */}
@@ -156,31 +166,15 @@ export default function ContactSection() {
           {/* Contact Form - First on mobile, second on desktop */}
           <div className="group relative order-1 lg:order-2">
             <div className="relative p-8">
-              {/* Success Message */}
-              {isSubmitted && (
-                <div className="mb-6 flex items-center space-x-3 bg-green-50 border border-green-200 p-4 rounded-lg">
-                  <CheckCircle className="h-5 w-5 flex-shrink-0 text-green-600" />
-                  <p className="text-sm font-medium text-green-800">
-                    {t("form.success")}
-                  </p>
-                </div>
-              )}
-
-              {/* Error Message */}
-              {error && (
-                <div className="mb-6 flex items-center space-x-3 bg-red-50 border border-red-200 p-4 rounded-lg">
-                  <div className="h-5 w-5 flex-shrink-0 text-red-600">✕</div>
-                  <p className="text-sm font-medium text-red-800">
-                    {t("form.error")}: {error}
-                  </p>
-                </div>
-              )}
-
-              {/* Form */}
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form
+                method="post"
+                action={`/api/contact?locale=${locale}`}
+                onSubmit={handleSubmit}
+                className="space-y-6"
+              >
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-foreground">
+                    <label htmlFor="name" className="mb-2 block text-sm font-medium text-foreground">
                       {t("form.fields.name")}
                     </label>
                     <Input
@@ -195,7 +189,7 @@ export default function ContactSection() {
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-foreground">
+                    <label htmlFor="email" className="mb-2 block text-sm font-medium text-foreground">
                       {t("form.fields.email")}
                     </label>
                     <Input
@@ -212,7 +206,7 @@ export default function ContactSection() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">
+                  <label htmlFor="subject" className="mb-2 block text-sm font-medium text-foreground">
                     {t("form.fields.subject")}
                   </label>
                   <Input
@@ -228,7 +222,7 @@ export default function ContactSection() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-foreground">
+                  <label htmlFor="message" className="mb-2 block text-sm font-medium text-foreground">
                     {t("form.fields.message")}
                   </label>
                   <textarea
@@ -247,6 +241,10 @@ export default function ContactSection() {
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
                       type="checkbox"
+                      name="consent"
+                      value="true"
+                      required
+                      onInvalid={() => setConsentError(true)}
                       checked={consentAccepted}
                       onChange={(e) => {
                         setConsentAccepted(e.target.checked);
@@ -271,6 +269,26 @@ export default function ContactSection() {
                     </p>
                   )}
                 </div>
+
+                {status && (
+                  <div
+                    id="contact-result"
+                    role={status === "success" ? "status" : "alert"}
+                    className={cn(
+                      "flex scroll-mt-32 items-center gap-3 rounded-lg border p-4 text-sm font-medium",
+                      status === "success"
+                        ? "border-green-200 bg-green-50 text-green-800"
+                        : "border-red-200 bg-red-50 text-red-800"
+                    )}
+                  >
+                    {status === "success" ? (
+                      <CheckCircle aria-hidden className="h-5 w-5 shrink-0 text-green-600" />
+                    ) : (
+                      <span aria-hidden className="text-red-600">✕</span>
+                    )}
+                    <p>{t(`form.${status}`)}</p>
+                  </div>
+                )}
 
                 <Button
                   type="submit"

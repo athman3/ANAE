@@ -1,10 +1,13 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
+
+import { getTranslations } from "next-intl/server";
+
 import ContactSection from "@/components/Contact/ContactSection";
 import { generateMetadata as generateSEOMetadata, type Locale, generateContactPageJsonLd } from "@/lib/metadata";
-import { getTranslations } from "next-intl/server";
 
 interface ContactPageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ status?: string | string[] }>;
 }
 
 export async function generateMetadata({ params }: ContactPageProps): Promise<Metadata> {
@@ -23,8 +26,9 @@ export async function generateMetadata({ params }: ContactPageProps): Promise<Me
   });
 }
 
-export default async function ContactPage({ params }: ContactPageProps) {
-  const { locale } = await params;
+export default async function ContactPage({ params, searchParams }: ContactPageProps) {
+  const [{ locale }, { status }] = await Promise.all([params, searchParams]);
+  const initialStatus = status === 'success' || status === 'error' ? status : null;
   const contactJsonLd = generateContactPageJsonLd(locale as Locale);
 
   return (
@@ -37,7 +41,7 @@ export default async function ContactPage({ params }: ContactPageProps) {
       />
       <div className="min-h-screen bg-background">
         <div className="pt-24 md:pt-28">
-          <ContactSection />
+          <ContactSection initialStatus={initialStatus} />
         </div>
       </div>
     </>
