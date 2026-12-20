@@ -6,7 +6,8 @@ This document provides guidelines for AI coding agents working on the ANAE (Asoc
 
 ## Project Overview
 
-- **Framework**: Next.js 15 with App Router
+- **Framework**: Next.js 15.5.31 with App Router and Sharp 0.35.6 for image processing
+- **Build environment**: Node.js `^20.19.0 || ^22.13.0 || >=24.0.0` and npm 10 or later. Verified with Node 22.23.1 and npm 10.9.8.
 - **Language**: TypeScript (strict mode)
 - **Runtime**: React 19
 - **Styling**: Tailwind CSS with shadcn/ui components (New York style, neutral base)
@@ -14,7 +15,7 @@ This document provides guidelines for AI coding agents working on the ANAE (Asoc
 - **Default locale**: Spanish (`es`)
 - **UI Components**: Radix UI primitives, Lucide icons
 - **Content**: MDX for blog posts (gray-matter, next-mdx-remote, remark-gfm, rehype-slug, rehype-autolink-headings)
-- **Email**: nodemailer via SMTP for contact form
+- **Email**: Nodemailer 10.6.8 via SMTP for the contact form, using its bundled TypeScript declarations
 - **Analytics**: Google Analytics 4 + Google Ads via Google Tag (`GT-` container) loaded with `<script async>` in `<head>` (RGPD-compliant with Consent Mode v2)
 - **Theme**: next-themes (ThemeProvider exists, dark mode CSS vars defined, theme switching not wired up)
 
@@ -55,6 +56,11 @@ npx playwright-cli close
 **Important for AI Agents:** Do not run `npm run build` after every single code modification. Only run a build at the very end of your task to verify everything compiles correctly, or if you specifically need to debug a complex type/build issue. Running builds constantly slows down the development process.
 
 ```bash
+# Dependency checks
+npm ci                   # Reproduce package-lock.json in a clean checkout
+npm audit                # Check the full dependency tree
+npm audit --omit=dev     # Check production dependencies
+
 # Development
 npm run dev              # Start dev server (port 3000)
 npm run dev:turbo        # Start dev server with Turbopack (faster)
@@ -77,6 +83,8 @@ Note: This project does not have a test suite configured. If adding tests, use V
 ├── components.json                 # shadcn/ui config (new-york, neutral)
 ├── mdx-components.tsx              # Global custom MDX components (h1-h6, p, ul, ol, li, blockquote, pre, code, a, hr, table, img) with RTL support
 ├── next.config.ts                  # MDX + next-intl + security headers (HSTS, X-Frame-Options, CSP)
+├── package.json                    # Node/npm versions, project dependencies and scoped npm overrides
+├── package-lock.json               # Reproducible dependency tree for npm ci
 ├── tailwind.config.ts              # shadcn CSS vars, dark mode, typography, animate plugins; safelisted dynamic colors
 ├── tsconfig.json                   # strict mode, `@/*` → `./src/*` alias
 ├── content/
@@ -645,7 +653,7 @@ export async function generateStaticParams() {
 - **Rate limiting**: 5 requests per 15 minutes per IP
 - **Input sanitization**: Trim and limit name, subject and message. Validate the email and escape all fields for HTML.
 - **Consent validation**: Require a boolean `true` for JSON or one `consent=true` field for native HTML.
-- **Transport**: nodemailer via SMTP (see environment variables)
+- **Transport**: Nodemailer 10 via SMTP. Use its named `createTransport` export and bundled SMTP types. The separate `@types/nodemailer` package is no longer needed. SMTP environment variables are unchanged.
 
 ### Form Handling Pattern
 
@@ -867,6 +875,7 @@ When adding any feature that collects, processes, or stores user data:
 
 ## Key Files Reference
 
+- `package.json` and `package-lock.json` — Keep the scoped overrides for Next.js → PostCSS 8.5.35, @tailwindcss/typography → postcss-selector-parser 6.1.6 and Tailwind CSS → Sucrase 3.35.1 in sync. Reassess them when updating the parent packages and verify both audits, the production build and article styling.
 - `next.config.ts` — Next.js config with MDX and i18n plugins + security headers
 - `tailwind.config.ts` — Tailwind with shadcn/ui theme + safelisted dynamic colors
 - `mdx-components.tsx` — Custom MDX component renderers with RTL support

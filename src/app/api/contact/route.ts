@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { hasLocale } from 'next-intl';
-import nodemailer from 'nodemailer';
+import { createTransport, type Transporter } from 'nodemailer';
+import type { SMTPTransportOptions, SMTPSentMessageInfo } from 'nodemailer/lib/smtp-transport';
 
 import { getPathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
@@ -67,7 +68,7 @@ function getEmailConfig() {
     },
     tls: port === 587 ? {
       rejectUnauthorized: true, // Reject unauthorized certificates
-      minVersion: 'TLSv1.2',
+      minVersion: 'TLSv1.2' as const,
     } : undefined,
     fromEmail: requiredVars.smtpUser, // Use SMTP_USER as sender
     toEmail: requiredVars.toEmail,
@@ -75,22 +76,22 @@ function getEmailConfig() {
 }
 
 // Create nodemailer transporter (created once, reused)
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter<SMTPSentMessageInfo, SMTPTransportOptions> | null = null;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter<SMTPSentMessageInfo, SMTPTransportOptions> {
   if (transporter) {
     return transporter;
   }
 
   const config = getEmailConfig();
 
-  transporter = nodemailer.createTransport({
+  transporter = createTransport({
     host: config.host,
     port: config.port,
     secure: config.secure,
     auth: config.auth,
     ...(config.tls && { tls: config.tls }),
-  } as nodemailer.TransportOptions);
+  } satisfies SMTPTransportOptions);
 
   return transporter;
 }
