@@ -209,7 +209,9 @@
       "submit": "Envoyer le message",
       "sending": "Envoi en cours...",
       "success": "Message envoyé avec succès ! Nous vous répondrons bientôt.",
-      "error": "Échec de l'envoi du message"
+      "error": "Échec de l'envoi du message",
+      "verificationFallback": "La vérification est indisponible. Vous pouvez nous écrire directement à",
+      "verificationError": "La vérification a échoué. Réessayez ou écrivez-nous à"
     }
   },
   "blog": {
@@ -328,6 +330,7 @@
       "recipients": {
         "title": "6. Destinataires des Données",
         "description": "Vos données peuvent être partagées avec :",
+        "turnstile": "Pour protéger le formulaire de contact contre les envois automatisés, Cloudflare Turnstile traite votre adresse IP et des informations techniques sur votre navigateur.",
         "providers": {
           "title": "Prestataires de Services",
           "list": "Google LLC : services de messagerie (Gmail/SMTP), analytique web (Google Analytics) et publicité (Google Ads)"
@@ -342,6 +345,8 @@
         "title": "7. Transferts Internationaux",
         "description": "Certains de nos prestataires de services sont situés hors de l'Union Européenne. Les transferts sont effectués avec les garanties suivantes :",
         "google": "Google LLC (États-Unis) : Google est certifié dans le cadre du Data Privacy Framework UE-États-Unis, adopté par la Commission Européenne en juillet 2023, qui garantit un niveau adéquat de protection des données",
+        "cloudflare": "Cloudflare peut traiter ces informations en dehors de l’Union européenne.",
+        "cloudflarePrivacy": "Confidentialité de Cloudflare Turnstile",
         "paypal": "PayPal (États-Unis) : PayPal est certifié dans le cadre du Data Privacy Framework UE-États-Unis et applique les clauses contractuelles types approuvées par la Commission Européenne",
         "safeguards": "Nous nous assurons que tous les prestataires disposent de garanties adéquates conformément à l'article 46 du RGPD pour protéger vos données lors de ces transferts"
       },

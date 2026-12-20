@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Mail, Phone, MapPin, Send, CheckCircle, MessageCircle, Copy, Check } from "lucide-react";
 
+import TurnstileField, { ContactByEmail } from "@/components/Contact/TurnstileField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Link } from "@/i18n/navigation";
@@ -25,13 +26,14 @@ interface ContactFormData {
   message: string;
 }
 
-type ContactStatus = "success" | "error" | null;
+type ContactStatus = "success" | "error" | "verificationError" | null;
 
 interface ContactSectionProps {
   initialStatus: ContactStatus;
+  siteKey: string | null;
 }
 
-export default function ContactSection({ initialStatus }: ContactSectionProps) {
+export default function ContactSection({ initialStatus, siteKey }: ContactSectionProps) {
   const t = useTranslations("contact");
   const locale = useLocale();
   const isRTL = locale === "ar";
@@ -46,6 +48,8 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [consentError, setConsentError] = useState(false);
+  const [token, setToken] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (status !== "success") return;
@@ -106,6 +110,7 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || !token) return;
 
     if (!consentAccepted) {
       setConsentError(true);
@@ -122,8 +127,13 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...formData, consent: consentAccepted }),
+        body: JSON.stringify({ ...formData, consent: consentAccepted, "cf-turnstile-response": token }),
       });
+
+      if (response.status === 403 || response.status === 503) {
+        setStatus("verificationError");
+        return;
+      }
 
       if (!response.ok || (await response.json()).success !== true) {
         setStatus("error");
@@ -144,9 +154,11 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
         console.error('Error submitting form:', err);
       }
     } finally {
+      setToken("");
+      setAttempt((previous) => previous + 1);
       setIsSubmitting(false);
     }
-  }, [formData, consentAccepted]);
+  }, [formData, consentAccepted, isSubmitting, token]);
 
   return (
     <section lang={locale} dir={isRTL ? "rtl" : "ltr"} className="relative min-h-screen overflow-hidden bg-background">
@@ -162,17 +174,19 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
           </p>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           {/* Contact Form - First on mobile, second on desktop */}
           <div className="group relative order-1 lg:order-2">
-            <div className="relative p-8">
+            <div className="relative px-2 py-8 sm:px-8">
+              {siteKey ? <noscript><ContactByEmail /></noscript> : <ContactByEmail />}
               <form
                 method="post"
                 action={`/api/contact?locale=${locale}`}
                 onSubmit={handleSubmit}
-                className="space-y-6"
+                className="space-y-6 [@media(scripting:none)]:hidden"
+                hidden={!siteKey}
               >
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label htmlFor="name" className="mb-2 block text-sm font-medium text-foreground">
                       {t("form.fields.name")}
@@ -270,6 +284,10 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
                   )}
                 </div>
 
+                {siteKey && (
+                  <TurnstileField key={attempt} siteKey={siteKey} onToken={setToken} />
+                )}
+
                 {status && (
                   <div
                     id="contact-result"
@@ -286,22 +304,22 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
                     ) : (
                       <span aria-hidden className="text-red-600">✕</span>
                     )}
-                    <p>{t(`form.${status}`)}</p>
+                    {status === "verificationError" ? <ContactByEmail retry /> : <p>{t(`form.${status}`)}</p>}
                   </div>
                 )}
 
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !token}
                   className="group relative h-14 w-full bg-primary text-base font-semibold text-primary-foreground transition-all duration-300 hover:bg-primary/90"
                 >
                   {isSubmitting ? (
-                    <div className="flex items-center justify-center space-x-2">
+                    <div className="flex items-center justify-center gap-2">
                       <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
                       <span>{t("form.sending")}</span>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-center space-x-2">
+                    <div className="flex items-center justify-center gap-2">
                       <Send className="h-5 w-5" />
                       <span>{t("form.submit")}</span>
                     </div>
@@ -318,20 +336,23 @@ export default function ContactSection({ initialStatus }: ContactSectionProps) {
                 key={index}
                 className="group relative"
               >
-                <div className="relative p-6">
-                  <div className="flex items-start space-x-4">
+                <div className="relative px-2 py-6 sm:px-6">
+                  <div className="flex items-start gap-2 sm:gap-4">
                     {/* Icon Container */}
-                    <div className="flex-shrink-0 p-3">
+                    <div className="shrink-0 p-1 sm:p-3">
                       <info.icon className="h-6 w-6 text-foreground" />
                     </div>
                     
                     {/* Content */}
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <h4 className="mb-1 text-lg font-semibold text-foreground">
                         {info.title}
                       </h4>
                       <div className="mb-1 flex items-center gap-2">
-                        <p className="text-base font-medium text-foreground" dir={info.title === t("info.phone.title") ? "ltr" : undefined}>
+                        <p
+                          className="text-base font-medium text-foreground [overflow-wrap:anywhere]"
+                          dir={info.icon === Phone || info.icon === Mail ? "ltr" : undefined}
+                        >
                           {info.value}
                         </p>
                         {/* Copy Button for Email and Phone */}

@@ -1,6 +1,6 @@
 import sharp from 'sharp';
-import { readdir, stat } from 'fs/promises';
-import { join, dirname } from 'path';
+import { readdir, rename } from 'fs/promises';
+import { basename, join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -67,14 +67,16 @@ async function watermark(coverPath) {
     .webp({ quality: 85 })
     .toFile(outPath + '.tmp');
 
-  const { rename } = await import('fs/promises');
   await rename(outPath + '.tmp', outPath);
 
   console.log(`✓ ${outPath.replace(ROOT, '')}`);
 }
 
 async function main() {
-  const covers = await findCovers(BLOG_DIR);
+  const slugs = process.argv.slice(2);
+  const covers = (await findCovers(BLOG_DIR)).filter(
+    file => !slugs.length || slugs.includes(basename(dirname(file))),
+  );
   if (covers.length === 0) {
     console.log('No cover images found.');
     return;

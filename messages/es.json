@@ -209,7 +209,9 @@
       "submit": "Enviar mensaje",
       "sending": "Enviando...",
       "success": "¡Mensaje enviado con éxito! Te responderemos pronto.",
-      "error": "Error al enviar el mensaje"
+      "error": "Error al enviar el mensaje",
+      "verificationFallback": "La verificación no está disponible. Puedes escribirnos directamente a",
+      "verificationError": "No se pudo completar la verificación. Inténtalo de nuevo o escríbenos a"
     }
   },
   "blog": {
@@ -328,6 +330,7 @@
       "recipients": {
         "title": "6. Destinatarios de los Datos",
         "description": "Sus datos pueden ser compartidos con:",
+        "turnstile": "Para proteger el formulario de contacto contra los envíos automatizados, Cloudflare Turnstile trata tu dirección IP y datos técnicos de tu navegador.",
         "providers": {
           "title": "Proveedores de Servicios",
           "list": "Google LLC: servicios de correo electrónico (Gmail/SMTP), analítica web (Google Analytics) y publicidad (Google Ads)"
@@ -342,6 +345,8 @@
         "title": "7. Transferencias Internacionales",
         "description": "Algunos de nuestros proveedores de servicios están ubicados fuera de la Unión Europea. Las transferencias se realizan con las siguientes garantías:",
         "google": "Google LLC (Estados Unidos): Google está adherido al Marco de Privacidad de Datos UE-EE.UU. (EU-US Data Privacy Framework), adoptado por la Comisión Europea en julio de 2023, que garantiza un nivel adecuado de protección de datos",
+        "cloudflare": "Cloudflare puede tratar estos datos fuera de la Unión Europea.",
+        "cloudflarePrivacy": "Privacidad de Cloudflare Turnstile",
         "paypal": "PayPal (Estados Unidos): PayPal está adherido al Marco de Privacidad de Datos UE-EE.UU. y aplica cláusulas contractuales tipo aprobadas por la Comisión Europea",
         "safeguards": "Nos aseguramos de que todos los proveedores dispongan de garantías adecuadas conforme al artículo 46 del RGPD para proteger sus datos en estas transferencias"
       },

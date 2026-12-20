@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import ContactSection from "@/components/Contact/ContactSection";
+import { getContactSiteKey } from "@/lib/turnstile";
 import { generateMetadata as generateSEOMetadata, type Locale, generateContactPageJsonLd } from "@/lib/metadata";
 
 interface ContactPageProps {
@@ -41,7 +42,7 @@ export default async function ContactPage({ params, searchParams }: ContactPageP
       />
       <div className="min-h-screen bg-background">
         <div className="pt-24 md:pt-28">
-          <ContactSection initialStatus={initialStatus} />
+          <ContactSection initialStatus={initialStatus} siteKey={getContactSiteKey()} />
         </div>
       </div>
     </>

@@ -6,6 +6,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://asociacionanae.org
 const SITE_NAME = 'ANAE';
 const SITE_NAME_FULL = 'Asociación Nacional de Argelinos en España';
 const DEFAULT_OG_IMAGE = '/og';
+const OG_LOGO_VERSION = '2';
 
 // Locales supportées
 export const locales = ['ar', 'es', 'fr', 'en'] as const;
@@ -52,13 +53,12 @@ export function generateMetadata({
   modifiedTime,
   noIndex = false,
 }: MetadataParams): Metadata {
-  // Construire l'URL complète
   const url = `${SITE_URL}/${locale}${path}`;
-  
-  // Construire l'URL de l'image complète (doit être absolue pour Telegram/Facebook)
-  // S'assurer que l'image commence par / et construire l'URL absolue
-  const imagePath = image.startsWith('/') ? image : `/${image}`;
-  const imageUrl = image.startsWith('http') ? image : `${SITE_URL}${imagePath}`;
+  const isLogo = image === DEFAULT_OG_IMAGE;
+  const isCoverPreview = image.startsWith('/images/blog/') && image.endsWith('/share.jpg');
+  const imageUrl = new URL(image, SITE_URL);
+  if (isLogo) imageUrl.searchParams.set('v', OG_LOGO_VERSION);
+  const socialImage = { url: imageUrl.href, alt: imageAlt || title };
   
   // Générer les liens alternates pour hreflang (incluant x-default)
   const languages: Record<string, string> = {};
@@ -110,10 +110,12 @@ export function generateMetadata({
       description,
       images: [
         {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: imageAlt || title,
+          ...socialImage,
+          ...(isLogo || isCoverPreview ? {
+            width: 1200,
+            height: 630,
+            type: isLogo ? 'image/png' : 'image/jpeg',
+          } : {}),
         },
       ],
       ...(type === 'article' && publishedTime && {
@@ -128,7 +130,7 @@ export function generateMetadata({
       card: 'summary_large_image',
       title,
       description,
-      images: [imageUrl],
+      images: [socialImage],
     },
 
     // Autres métadonnées

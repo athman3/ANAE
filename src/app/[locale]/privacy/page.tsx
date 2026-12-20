@@ -109,6 +109,7 @@ export default async function PrivacyPage() {
                 </h2>
                 <p className="mb-2">{t('sections.recipients.description')}</p>
                 <p className="mb-1"><strong className="text-foreground font-medium">{t('sections.recipients.providers.title')}:</strong> {t('sections.recipients.providers.list')}</p>
+                <p className="mb-1">{t('sections.recipients.turnstile')}</p>
                 <p className="mb-1"><strong className="text-foreground font-medium">{t('sections.recipients.legal.title')}:</strong> {t('sections.recipients.legal.description')}</p>
                 <p className="mt-3 font-medium text-foreground">{t('sections.recipients.not')}</p>
               </div>
@@ -120,6 +121,12 @@ export default async function PrivacyPage() {
                 <p className="mb-2">{t('sections.transfers.description')}</p>
                 <p className="mb-2">{t('sections.transfers.google')}</p>
                 <p className="mb-2">{t('sections.transfers.paypal')}</p>
+                <p className="mb-2">
+                  {t('sections.transfers.cloudflare')}{" "}
+                  <a className="underline" href="https://www.cloudflare.com/turnstile-privacy-policy/">
+                    {t('sections.transfers.cloudflarePrivacy')}
+                  </a>
+                </p>
                 <p>{t('sections.transfers.safeguards')}</p>
               </div>
 

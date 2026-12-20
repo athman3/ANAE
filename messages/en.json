@@ -209,7 +209,9 @@
       "submit": "Send message",
       "sending": "Sending...",
       "success": "Message sent successfully! We'll get back to you soon.",
-      "error": "Failed to send message"
+      "error": "Failed to send message",
+      "verificationFallback": "Verification is unavailable. You can email us directly at",
+      "verificationError": "Verification failed. Try again or email us at"
     }
   },
   "blog": {
@@ -328,6 +330,7 @@
       "recipients": {
         "title": "6. Data Recipients",
         "description": "Your data may be shared with:",
+        "turnstile": "Cloudflare Turnstile processes your IP address and technical information about your browser to protect the contact form from automated submissions.",
         "providers": {
           "title": "Service Providers",
           "list": "Google LLC: email services (Gmail/SMTP), web analytics (Google Analytics), and advertising (Google Ads)"
@@ -342,6 +345,8 @@
         "title": "7. International Transfers",
         "description": "Some of our service providers are located outside the European Union. Transfers are carried out with the following safeguards:",
         "google": "Google LLC (United States): Google is certified under the EU-US Data Privacy Framework, adopted by the European Commission in July 2023, which ensures an adequate level of data protection",
+        "cloudflare": "Cloudflare may process this information outside the European Union.",
+        "cloudflarePrivacy": "Cloudflare Turnstile privacy policy",
         "paypal": "PayPal (United States): PayPal is certified under the EU-US Data Privacy Framework and applies standard contractual clauses approved by the European Commission",
         "safeguards": "We ensure that all providers have adequate safeguards in accordance with Article 46 of the GDPR to protect your data during these transfers"
       },

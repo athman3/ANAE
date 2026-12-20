@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { notFound } from 'next/navigation';
 import { getPostBySlug, getAllSlugs } from '@/lib/blog/mdx';
 import { getTranslations } from 'next-intl/server';
@@ -54,13 +57,17 @@ export async function generateMetadata({ params }: PageProps) {
     };
   }
 
+  const preview = `/images/blog/${post.slug}/share.jpg`;
+  const hasPreview = post.image === `/images/blog/${post.slug}/cover.webp`
+    && existsSync(join(process.cwd(), 'public', preview));
+
   return generateSEOMetadata({
     locale: locale as Locale,
     title: `ANAE - ${post.title}`,
     description: post.description,
     keywords: post.tags ? post.tags.join(', ') : undefined,
     path: `/article/${encodeURIComponent(slug)}`,
-    image: post.image || '/og',
+    image: hasPreview ? preview : post.image || undefined,
     imageAlt: post.title,
     type: 'article',
     author: post.author,

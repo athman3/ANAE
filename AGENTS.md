@@ -65,6 +65,11 @@ npm audit --omit=dev     # Check production dependencies
 npm run dev              # Start dev server (port 3000)
 npm run dev:turbo        # Start dev server with Turbopack (faster)
 
+# ANAE logo
+npm run logos            # Check /og, export the white SVG, PNGs, ICO and refresh watermarks and social previews
+npm run share-images     # Rebuild 1200×630 article JPEGs from the current WebP covers
+npm run watermark -- health-card-spain  # Refresh selected covers only, using article slugs
+
 # Build & Production
 npm run build            # Production build
 npm run start            # Start production server
@@ -79,7 +84,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
 
 ```
 /
-├── .env.example                    # SMTP + site URL env var templates
+├── .env.example                    # Turnstile, SMTP, site URL and analytics env var templates
 ├── components.json                 # shadcn/ui config (new-york, neutral)
 ├── mdx-components.tsx              # Global custom MDX components (h1-h6, p, ul, ol, li, blockquote, pre, code, a, hr, table, img) with RTL support
 ├── next.config.ts                  # MDX + next-intl + security headers (HSTS, X-Frame-Options, CSP)
@@ -97,23 +102,32 @@ Note: This project does not have a test suite configured. If adding tests, use V
 │   ├── es.json                     # Spanish (primary/most complete)
 │   ├── fr.json                     # French translations
 │   └── en.json                     # English translations
+├── scripts/
+│   ├── generate-logos.mjs           # Sharp exports from the master color SVG, plus /og geometry check
+│   ├── generate-share-images.mjs    # Sharp exports for article previews on social networks
+│   └── watermark.mjs                # White SVG on blog WebPs, with optional article slugs
 ├── public/
+│   ├── apple-touch-icon.png         # 180×180
+│   ├── icon-192.png                 # 192×192
+│   ├── icon-512.png                 # 512×512
+│   ├── email/                       # signature-{ar,en,es,fr}.html use logo_color.png
 │   └── images/
-│       ├── blog/                   # Blog post images
+│       ├── blog/                   # Original artwork, cover.webp for the article and share.jpg for link previews
 │       ├── hero/                   # hero.jpg + hero.mp4
 │       ├── home/                   # Homepage section images
 │       ├── icons/                  # bizum-logo.svg, paypal-logo.svg, santander-icon.svg, santander-logo.svg
-│       ├── logos/                  # logo.svg, logo_color.svg
-│       ├── og/                     # og-logo.png (1200x630, used as default OG image)
+│       ├── logos/                  # logo_color.svg (master), logo.svg (white vector), logo_color.png (email signatures)
+│       ├── og/                     # og-logo.png (static 1200×630 export)
 │       └── screenshots/
 └── src/
     ├── app/
+    │   ├── favicon.ico             # Generated 16/32/48 px fallback, automatically linked by Next.js
     │   ├── layout.tsx              # Root layout: RTLProvider + inline script (RTL flash prevention) + Organization JSON-LD + Google Consent Mode v2 default script + Google Tag (GT-) async loader for GA4/Google Ads
     │   ├── globals.css             # Tailwind + shadcn CSS vars (light + dark) + [dir="rtl"] { direction: rtl }
     │   ├── not-found.tsx           # Global 404 (NextIntlClientProvider + Header is404 + Footer)
     │   ├── robots.ts               # Disallows /api/, /_next/, /admin/, /private/
     │   ├── sitemap.ts              # Auto-generates sitemap: static pages + blog slugs per locale
-    │   ├── og/route.tsx            # Edge runtime: generates ANAE SVG OG image (1200×630)
+    │   ├── og/route.tsx            # Edge runtime renders the inline ANAE logo for the default 1200×630 OG image
     │   └── [locale]/
     │       ├── layout.tsx          # Locale layout: hasLocale check + NextIntlClientProvider + Header + Footer + CookieBanner
     │       ├── not-found.tsx       # Locale 404 → <NotFoundSection />
@@ -132,7 +146,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   ├── resources/page.tsx  # Resources Directory page (Server Component); builds search index across all 4 locales; generates JSON-LD ItemList (schema.org types per category: GovernmentOffice, LegalService, MedicalOrganization, etc.); passes ssrContent (all resources grouped by category as <section>/<article>) to DirectorySection for Google indexing; hash-based category sync via DirectorySection
     │       └── contribute/page.tsx # Contribute page (Server Component, 4 sections)
     ├── app/api/
-    │   └── contact/route.ts        # JSON and URL-encoded POST with shared consent checks, rate limiting, sanitization and SMTP
+    │   └── contact/route.ts        # JSON and URL-encoded POST with rate limiting, validation, consent, Turnstile verification and SMTP
     ├── components/
     │   ├── CookieBanner.tsx        # "use client"; RGPD cookie consent banner; localStorage persistence; Google Consent Mode v2 gtag update; accept/reject buttons
     │   ├── RTLProvider.tsx         # "use client"; useLayoutEffect to set html dir + lang on pathname change
@@ -159,7 +173,8 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   │   ├── BlogConsularMap.tsx # "use client"; lazy wrapper (next/dynamic, ssr:false) for SpainConsularMap; skeleton loading state; wrapped in not-prose div; used in MDX via <BlogConsularMap />
     │   │   └── ReadingProgressBar.tsx # "use client"; fixed progress bar; MutationObserver + requestAnimationFrame
     │   ├── Contact/
-    │   │   └── ContactSection.tsx  # Controlled JSON submission with native POST fallback, required consent and translated feedback
+    │   │   ├── ContactSection.tsx  # Controlled JSON submission, consent and translated feedback. Email fallback without JS
+    │   │   └── TurnstileField.tsx  # Contact-only Cloudflare widget, expiry, retry and direct email fallback
     │   ├── Directory/
      │   │   ├── DirectorySection.tsx # "use client"; main layout for resources; accepts ssrContent?: ReactNode (hidden via JS at mount for SEO); initialises activeCategory from window.location.hash; syncs hash on category change; handles popstate for browser back/forward; renders SpainConsularMap when activeCategory === 'consulates' and no search query
 │   │   ├── DirectorySectionClient.tsx # Thin "use client" wrapper that imports DirectorySection; allows resources/page.tsx (Server Component) to pass ssrContent ReactNode across the server/client boundary
@@ -201,6 +216,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   ├── request.ts              # getRequestConfig: loads messages/{locale}.json
     │   └── navigation.ts          # createNavigation exports: Link, redirect, usePathname, useRouter, getPathname
     ├── lib/
+    │   ├── turnstile.ts            # Server-only site key selection and Siteverify validation
     │   ├── utils.ts                # cn() = twMerge(clsx(...))
     │   ├── blog/
     │   │   ├── index.ts            # Re-exports from mdx.ts + types.ts
@@ -388,13 +404,13 @@ All 4 locale files (`messages/{ar,es,fr,en}.json`) contain these namespaces:
 | `location` | `city`, `country` |
 | `footer` | `description`, `quickLinks`, `contact`, `legal`, `copyright`, `registration`, `taxId`, `developedBy` |
 | `donation` | `title`, `subtitle`, `methods.{paypal,bizum,sepa}`, `close`, `secure`, `transparency` |
-| `contact` | `title`, `subtitle`, `info.{email,phone,whatsapp,address}`, `social`, `form.{fields,placeholders,consent,submit,sending,success,error}` |
+| `contact` | `title`, `subtitle`, `info.{email,phone,whatsapp,address}`, `social`, `form.{fields,placeholders,consent,submit,sending,success,error,verificationFallback,verificationError}` |
 | `blog` | `title`, `description`, `noPosts`, `minRead` |
 | `notFound` | `title`, `subtitle`, `description`, `actions.home` |
 | `about` | `title`, `intro`, `mission.{title,description,points}`, `values`, `join` |
 | `gallery` | `title`, `description`, `comingSoon.{title,description,photos,videos,events}` |
 | `home.sections` | `whatWeDo`, `culturalEvents`, `ramadanIftar`, `services` |
-| `privacy` | `title`, `intro`, `sections.{controller,dataCollected,purposes,...}` |
+| `privacy` | `title`, `intro`, `sections.{controller,dataCollected,purposes,recipients.turnstile,transfers.{cloudflare,cloudflarePrivacy},...}` |
 | `cookies` | `title`, `intro`, `sections.{whatAre,types,purpose,...}` |
 | `cookieBanner` | `message`, `accept`, `reject` |
 | `contribute` | `hero`, `mission`, `testimonials`, `donation.{amounts,currency,payment,...}`, `otherWays` |
@@ -447,7 +463,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: t('description'),
     keywords: t('keywords'),
     path: '/page-path',
-    image: '/images/og/og-logo.png',
+    image: '/og',
     imageAlt: t('imageAlt'),
     type: 'website', // or 'article' for blog posts
   });
@@ -650,6 +666,7 @@ export async function generateStaticParams() {
 - **JavaScript** sends `application/json` to `/api/contact` and expects a JSON response.
 - **Native HTML** sends `application/x-www-form-urlencoded` to `/api/contact?locale={locale}`. A 303 redirects to the localized contact page with `?status=success#contact-result` or `?status=error#contact-result`. Validate the locale against the routing configuration and fall back to Spanish. Never put contact fields or raw errors in URLs.
 - Reject unsupported content types with 415 and reject submissions marked cross-site by the browser. Both supported formats share the same validation and SMTP path.
+- **Turnstile**: Both formats require a single cf-turnstile-response. Validate on the server before SMTP. Require success, action contact and the hostname from NEXT_PUBLIC_SITE_URL or its www alias. Return 403 on rejection and 503 on service failure for JSON. Never bypass verification if keys are absent.
 - **Rate limiting**: 5 requests per 15 minutes per IP
 - **Input sanitization**: Trim and limit name, subject and message. Accept a single mailbox with a dot-atom local part (up to 64 ASCII characters) and a dotted domain. Check the 254-character limit before and after converting internationalized domains to ASCII. Keep the validated Reply-To address separate from the escaped HTML text and encoded mailto link.
 - **Consent validation**: Require a boolean `true` for JSON or one `consent=true` field for native HTML.
@@ -657,33 +674,9 @@ export async function generateStaticParams() {
 
 ### Form Handling Pattern
 
-```typescript
-// Standard pattern for client-side form submission
-const [isSubmitting, setIsSubmitting] = useState(false);
-const [isSubmitted, setIsSubmitted] = useState(false);
-const [error, setError] = useState<string | null>(null);
+Use ContactSection.tsx as the reference. Keep the submit button disabled until Turnstile returns a token. Clear expired tokens and remount the widget after each submission because tokens are single-use. Keep the message on failure. Provide direct email contact if the script fails or JavaScript is unavailable.
 
-const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setIsSubmitting(true);
-  setError(null);
-
-  try {
-    const res = await fetch('/api/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    if (!res.ok) throw new Error();
-    setIsSubmitted(true);
-    setTimeout(() => setIsSubmitted(false), 5000); // Auto-reset after 5s
-  } catch {
-    setError(t('form.error'));
-  } finally {
-    setIsSubmitting(false);
-  }
-};
-```
+Test with Cloudflare's public dummy keys in an isolated environment. The dummy success response uses example.com and omits the action. Simulate valid and invalid Siteverify responses in the test harness to exercise host and action checks. Keep production credentials and test artifacts outside Git.
 
 ## Security
 
@@ -733,6 +726,10 @@ NEXT_PUBLIC_GA_ID=G-XXXXXXXXXX        # GA4 Measurement ID (starts with G-)
 
 # Google Ads Conversion Tracking
 NEXT_PUBLIC_GADS_ID=AW-XXXXXXXXXXX   # Google Ads Conversion ID (starts with AW-)
+
+# Cloudflare Turnstile (contact form, set both in the running Next.js server)
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=   # Public key for ANAE
+TURNSTILE_SECRET_KEY=            # Server only, never expose to the client
 
 # SMTP (Contact form)
 SMTP_HOST=smtp.gmail.com
@@ -827,7 +824,7 @@ The consent system has 4 layers:
 
 ### Content Security Policy
 
-Google Analytics 4, Google Ads, and Google Tag Manager domains are whitelisted in the CSP in `next.config.ts` (currently in report-only mode). Source: [Google's official CSP guide](https://developers.google.com/tag-platform/tag-manager/csp):
+Cloudflare Turnstile requires https://challenges.cloudflare.com in script-src and frame-src. Load its script only on the contact page. Google Analytics 4, Google Ads, and Google Tag Manager domains are whitelisted in the CSP in `next.config.ts` (currently in report-only mode). Source: [Google's official CSP guide](https://developers.google.com/tag-platform/tag-manager/csp):
 - `script-src`: `https://www.googletagmanager.com`, `https://www.google-analytics.com`, `https://googleads.g.doubleclick.net`, `https://www.googleadservices.com`, `https://www.google.com`
 - `connect-src`: `https://www.google-analytics.com`, `https://analytics.google.com`, `https://region1.google-analytics.com`, `https://www.googletagmanager.com`, `https://www.google.com`, `https://googleads.g.doubleclick.net`, `https://www.googleadservices.com`, `https://pagead2.googlesyndication.com`
 - `img-src`: `https://www.googletagmanager.com`, `https://www.google-analytics.com`, `https://googleads.g.doubleclick.net`, `https://www.google.com`, `https://google.com`
@@ -835,12 +832,12 @@ Google Analytics 4, Google Ads, and Google Tag Manager domains are whitelisted i
 
 ### Contact Form Consent
 
-The contact form (`ContactSection.tsx`) includes a required checkbox with `name="consent"` and `value="true"`. Keep `method="post"` and the explicit API action on the HTML form so it works before hydration and with JavaScript disabled. The API validates consent for both submission formats before sending mail.
+The contact form (`ContactSection.tsx`) includes a required checkbox with `name="consent"` and `value="true"`. Keep `method="post"` and the explicit API action on the HTML form to prevent form data appearing in URLs. Without JavaScript, offer a direct email link. Both submission formats require consent and Turnstile verification before sending mail.
 
 ### Legal Pages
 
 - **Cookies policy** (`/cookies`): Includes full cookie inventory table (6 cookies: `cookie_consent`, `_ga`, `_ga_*`, `_gid`, `_gcl_au`, `_gac_*`) with owner, type, purpose, and duration for each.
-- **Privacy policy** (`/privacy`): Includes Google LLC as data recipient, EU-US Data Privacy Framework for international transfers, analytics data retention (14 months), right to withdraw consent (Art. 7(3)), and right to file AEPD complaint (Art. 13(2)(d)).
+- **Privacy policy** (`/privacy`): Describes Cloudflare Turnstile verification and possible international processing. Includes Google LLC as data recipient, EU-US Data Privacy Framework for international transfers, analytics data retention (14 months), right to withdraw consent (Art. 7(3)), and right to file AEPD complaint (Art. 13(2)(d)).
 
 ### RGPD Checklist for New Features
 
@@ -885,12 +882,17 @@ When adding any feature that collects, processes, or stores user data:
 - `src/i18n/navigation.ts` — Locale-aware `Link`, `useRouter`, `usePathname`, `redirect`
 - `src/app/robots.ts` — Robots.txt generation
 - `src/app/sitemap.ts` — Sitemap generation
-- `src/app/og/route.tsx` — Dynamic OG image generation (Edge runtime)
+- `public/images/logos/logo_color.svg` — Vector master for the scalable favicon (`sizes="any"`), Organization and article publisher metadata. The two uprights mirror across x = 93.76. The crescent and regular star share y = 136.35, with 3.5 units of clearance from the uprights.
+- `src/app/og/route.tsx` — Keep the inline SVG paths, gradients and viewBox in sync with the master for the dynamic Edge preview.
+- `scripts/generate-logos.mjs` — Run `npm run logos` after updating the master and /og. It checks all nine paths and the viewBox, then regenerates the white vector, icons, email PNG, static OG image and selected blog watermarks. Keep both standalone SVGs free of raster data.
+- `scripts/watermark.mjs` — Without slugs this processes every cover. Use the scoped logo command for logo changes. Only the consular services and health card covers have the ANAE watermark. The current Bizum WebP uses different artwork from its old PNG.
 - `src/components/CookieBanner.tsx` — RGPD cookie consent banner with Consent Mode v2
 - `src/components/RTLProvider.tsx` — RTL detection + `html[dir]` management
-- `src/lib/metadata/index.ts` — SEO metadata + JSON-LD utility functions
+- `src/lib/metadata/index.ts` — SEO metadata and JSON-LD. Increment `OG_LOGO_VERSION` when changing the logo because the /og PNG is cached as immutable. Open Graph and X use the same absolute image URL and localized alternative text. Keep the canonical page URL unversioned.
+- `scripts/generate-share-images.mjs` — Run `npm run share-images` after changing an article cover. The article page uses the matching 1200×630 `share.jpg` for social previews if present, with the original image as fallback. Article content and JSON-LD keep the original cover. Verify the raw HTML head and image responses using social crawler user agents in all four locales.
 - `src/lib/constants/socialLinks.tsx` — Shared social links and contact info
 - `src/lib/utils/navigationStyles.ts` — Navigation color/style logic
+- `src/lib/turnstile.ts` — Server-only validation for the contact form
 - `src/lib/utils/rateLimit.ts` — In-memory rate limiter
 - `src/lib/utils/sanitizeHtml.ts` — Input sanitization utilities
 - `src/lib/blog/mdx.ts` — Blog content utilities

@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "logos": "node scripts/generate-logos.mjs && node scripts/watermark.mjs consular-services-algeria-spain health-card-spain && npm run share-images",
+    "share-images": "node scripts/generate-share-images.mjs",
     "watermark": "node scripts/watermark.mjs"
   },
   "dependencies": {

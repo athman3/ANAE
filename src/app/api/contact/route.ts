@@ -8,6 +8,7 @@ import type { SMTPTransportOptions, SMTPSentMessageInfo } from 'nodemailer/lib/s
 
 import { getPathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
+import { verifyContactToken } from '@/lib/turnstile';
 import { sanitizeHtml, sanitizeEmailContent } from '@/lib/utils/sanitizeHtml';
 import { checkRateLimit, getClientIP } from '@/lib/utils/rateLimit';
 
@@ -137,12 +138,14 @@ async function readContactBody(request: NextRequest, isForm: boolean): Promise<u
   if (!isForm) return request.json();
 
   const form = await request.formData();
+  const tokens = form.getAll('cf-turnstile-response');
   return {
     name: form.get('name'),
     email: form.get('email'),
     subject: form.get('subject'),
     message: form.get('message'),
     consent: form.getAll('consent').length === 1 && form.get('consent') === 'true',
+    'cf-turnstile-response': tokens.length === 1 ? tokens[0] : null,
   };
 }
 
@@ -187,7 +190,8 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
-    const { name, email, subject, message, consent } = body as Record<string, unknown>;
+    const { name, email, subject, message, consent, 'cf-turnstile-response': token } =
+      body as Record<string, unknown>;
 
     // Validate required fields
     if (!name || !email || !subject || !message) {
@@ -249,6 +253,14 @@ async function submitContact(request: NextRequest, isForm: boolean): Promise<Nex
       return NextResponse.json(
         { error: 'Invalid email address' },
         { status: 400 }
+      );
+    }
+
+    const verification = await verifyContactToken(token);
+    if (verification !== 'valid') {
+      return NextResponse.json(
+        { error: 'Contact verification failed' },
+        { status: verification === 'invalid' ? 403 : 503 }
       );
     }
 

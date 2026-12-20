@@ -17,10 +17,7 @@ export const metadata: Metadata = {
         telephone: false,
     },
     icons: {
-        icon: [
-            { url: '/favicon.ico' },
-            { url: '/images/logos/logo_color.svg', type: 'image/svg+xml' },
-        ],
+        icon: { url: '/images/logos/logo_color.svg', type: 'image/svg+xml', sizes: 'any' },
         apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
     },
     verification: {
