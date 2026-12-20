@@ -195,7 +195,7 @@ export default function DonationModal({ isOpen, onClose }: DonationModalProps) {
                     {t("methods.bizum.details.phone").split(":")[0]}
                   </span>
                   <div className="flex items-center justify-between gap-4">
-                    <p className="text-lg text-gray-900 dark:text-gray-100 font-semibold font-mono tracking-wider break-all">
+                    <p dir="ltr" className="text-lg text-gray-900 dark:text-gray-100 font-semibold font-mono tracking-wider whitespace-nowrap">
                       {t("methods.bizum.details.phone").split(":")[1]?.trim() || "654 155 924"}
                     </p>
                     <button
@@ -263,7 +263,7 @@ export default function DonationModal({ isOpen, onClose }: DonationModalProps) {
                   {t("methods.bizum.details.phone").split(":")[0]}
                 </span>
                 <div className="flex items-center justify-between gap-4">
-                  <p className="text-lg sm:text-xl text-gray-900 dark:text-gray-100 font-semibold font-mono tracking-wider break-all">
+                  <p dir="ltr" className="text-lg sm:text-xl text-gray-900 dark:text-gray-100 font-semibold font-mono tracking-wider whitespace-nowrap">
                     {t("methods.bizum.details.phone").split(":")[1]?.trim() || "654 155 924"}
                   </p>
                   <button

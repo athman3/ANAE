@@ -346,6 +346,8 @@ The invisible characters are `U+202A` (LEFT-TO-RIGHT EMBEDDING) before and `U+20
 - Phone numbers (`+34 ...`)
 - Any numeric sequence that must read left-to-right inside RTL text
 
+For Bizum, keep `dir="ltr"` on the standalone phone number in both layouts of `DonationModal.tsx` and in `DonationSection.tsx`. Keep the number inside LTR embedding markers in both `donation.methods.bizum.details.phone` and the Arabic FAQ. Verify that the visible digit order matches the copy action.
+
 Test all components with Arabic locale (`/ar/*`) to verify RTL layout.
 
 ## Internationalization (i18n)
