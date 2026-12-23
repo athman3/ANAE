@@ -5,19 +5,10 @@ import { usePathname, useParams } from "next/navigation"
 import { Link, useRouter } from "@/i18n/navigation"
 import { IconPhone, IconMail, IconMapPin } from "@tabler/icons-react"
 import { useTranslations } from "next-intl"
+
+import { CountryFlag } from "@/components/ui/CountryFlag"
+import { languages } from "@/data/languages"
 import { SOCIAL_LINKS } from "@/lib/constants/socialLinks"
-
-import arMessages from "../../../messages/ar.json"
-import esMessages from "../../../messages/es.json"
-import frMessages from "../../../messages/fr.json"
-import enMessages from "../../../messages/en.json"
-
-const languages = [
-  { code: 'ar', name: arMessages.language.name, flag: arMessages.language.flag },
-  { code: 'es', name: esMessages.language.name, flag: esMessages.language.flag },
-  { code: 'fr', name: frMessages.language.name, flag: frMessages.language.flag },
-  { code: 'en', name: enMessages.language.name, flag: enMessages.language.flag },
-]
 
 const SocialLinks = () => {
   const pathname = usePathname()
@@ -82,18 +73,19 @@ const LanguageFlags = () => {
   }
 
   return (
-    <div className="flex items-center space-x-2 rtl:space-x-reverse">
+    <div className="flex items-center gap-1">
       {languages.map(({ code, flag, name }) => (
         <button
           key={code}
           onClick={() => handleLanguageChange(code)}
           aria-label={name}
+          aria-pressed={currentLocale === code}
           title={name}
-          className={`text-base leading-none transition-all duration-200 cursor-pointer hover:scale-110 ${
+          className={`flex h-6 w-6 items-center justify-center transition-transform duration-200 hover:scale-110 ${
             currentLocale === code ? 'scale-110' : ''
           }`}
         >
-          {flag}
+          <CountryFlag country={flag} />
         </button>
       ))}
     </div>
@@ -119,7 +111,7 @@ export default function TopBar() {
   }, [scrolled])
 
   return (
-    <div id="topbar" className={`bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-slate-100 py-1.5 px-6 text-sm fixed top-0 left-0 right-0 z-[80] transition-all duration-300 ${
+    <div id="topbar" className={`bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-slate-100 py-1 px-4 sm:px-6 text-sm fixed top-0 left-0 right-0 z-[80] transition-all duration-300 ${
       scrolled ? "transform -translate-y-full opacity-0" : "transform translate-y-0 opacity-100"
     }`}>
       <div className="max-w-7xl mx-auto flex justify-between items-center">

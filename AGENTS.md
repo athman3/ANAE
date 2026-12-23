@@ -113,6 +113,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
 │   ├── email/                       # signature-{ar,en,es,fr}.html use logo_color.png
 │   └── images/
 │       ├── blog/                   # Original artwork, cover.webp for the article and share.jpg for link previews
+│       ├── flags/                  # Local 4:3 SVGs (dz, es, fr, us) and MIT license from flag-icons 7.9.0
 │       ├── hero/                   # hero-av1.mp4, hero.mp4 (H.264 fallback), hero.webp (poster), hero.jpg
 │       ├── home/                   # Homepage section images
 │       ├── icons/                  # bizum-logo.svg, paypal-logo.svg, santander-icon.svg, santander-logo.svg
@@ -153,7 +154,7 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   ├── theme-provider.tsx      # next-themes ThemeProvider wrapper (not currently wired into any layout)
     │   ├── Header/
     │   │   ├── Header.tsx          # Composes TopBar + Navigation; accepts is404 prop
-    │   │   ├── TopBar.tsx          # "use client"; fixed dark bar (z-80); hides on scroll; social links; FAQ link; LanguageFlags (4 flag buttons, active flag full opacity, inactive dimmed — clic direct change de langue sans dropdown)
+    │   │   ├── TopBar.tsx          # Fixed dark bar with social links, FAQ and four direct language buttons. Active flag enlarged with aria-pressed
     │   │   ├── Navigation.tsx      # "use client"; fixed nav (z-70); transparent on home hero, white on scroll; mobile hamburger; LanguageSelector; DonateButton
     │        │   └── AssociationDropdown.tsx # Radix DropdownMenu; links: /about, /about/gallery, /contribute
     │   ├── Hero/
@@ -206,9 +207,11 @@ Note: This project does not have a test suite configured. If adding tests, use V
     │   ├── input.tsx               # shadcn Input
     │   ├── DonateButton.tsx        # "use client"; animated green button → opens DonationModal
     │   ├── DonationModal.tsx       # "use client"; createPortal to body (z-100); PayPal/Bizum/SEPA; copy-to-clipboard
-    │   └── LanguageSelector.tsx    # "use client"; Globe icon; reads language name+flag from messages JSON; handles 404 case
+    │   ├── CountryFlag.tsx         # Decorative local SVG for the language controls and footer
+    │   └── LanguageSelector.tsx    # Globe menu with shared language names and flags, handles 404 case
     ├── data/
     │   ├── directory.ts            # Static resource directory data (categories and resources)
+    │   ├── languages.ts            # Shared locale order, native names and flag codes
     │   ├── spainMapData.ts         # SVG path data for Spain's autonomous communities used by SpainConsularMap; consular zone assignments (embassy/barcelona/alicante)
     │   └── testimonials.ts         # Static testimonials data with lang + dir fields (fr/ar/es)
     ├── i18n/
@@ -398,7 +401,7 @@ All 4 locale files (`messages/{ar,es,fr,en}.json`) contain these namespaces:
 
 | Namespace | Contents |
 |---|---|
-| `language` | `name`, `flag` emoji |
+| `language` | `name` (native language name) |
 | `nav` | `home`, `association.{title,about,gallery,contribute}`, `contact`, `resources`, `donate`, `contribute` |
 | `hero` | `badge`, `headline`, `subheadline`, `primaryCta`, `secondaryCta`, `summaryCta`, `scrollHint`, `stats.{years,initiatives,volunteers}` |
 | `location` | `city`, `country` |
@@ -879,6 +882,7 @@ When adding any feature that collects, processes, or stores user data:
 - `src/app/layout.tsx` — Root layout: inline RTL script + Organization JSON-LD + Google Consent Mode v2 default script + Google Tag (GT-) async loader for GA4/Google Ads
 - `src/middleware.ts` — Accept-Language detection + next-intl i18n routing
 - `src/i18n/routing.ts` — Locale configuration (`['ar','es','fr','en']`, default `'es'`)
+- `src/data/languages.ts` — Maps each locale to its native name and country code. Use `CountryFlag` with local SVGs from `public/images/flags/` for consistent rendering across platforms. Keep the [flag-icons](https://github.com/lipis/flag-icons) license alongside the files.
 - `src/i18n/navigation.ts` — Locale-aware `Link`, `useRouter`, `usePathname`, `redirect`
 - `src/app/robots.ts` — Robots.txt generation
 - `src/app/sitemap.ts` — Sitemap generation

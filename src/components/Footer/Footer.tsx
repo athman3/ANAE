@@ -9,6 +9,7 @@ import {
     MapPin,
     Heart
 } from "lucide-react";
+import { CountryFlag } from "@/components/ui/CountryFlag";
 import { SOCIAL_LINKS } from "@/lib/constants/socialLinks";
 
 export default function Footer() {
@@ -139,7 +140,7 @@ export default function Footer() {
                         
                         {/* Developer Credit - Centered */}
                         <div className="flex items-center space-x-1 rtl:space-x-reverse text-sm text-gray-400">
-                            <span className="text-lg rtl:mr-1">🇩🇿</span>
+                            <CountryFlag country="dz" />
                             <span>
                                 {t("developedBy")}{" "}
                                 <a 

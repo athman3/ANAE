@@ -3,6 +3,8 @@
 import { useParams, usePathname } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { Globe } from "lucide-react";
+import { CountryFlag } from "@/components/ui/CountryFlag";
+import { languages } from "@/data/languages";
 import { useIsHomePage } from "@/lib/hooks/useIsHomePage";
 import {
   DropdownMenu,
@@ -10,19 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-// Import des traductions de chaque langue
-import arMessages from "../../../messages/ar.json";
-import esMessages from "../../../messages/es.json";
-import frMessages from "../../../messages/fr.json";
-import enMessages from "../../../messages/en.json";
-
-const languages = [
-  { code: 'ar', name: arMessages.language.name, flag: arMessages.language.flag },
-  { code: 'es', name: esMessages.language.name, flag: esMessages.language.flag },
-  { code: 'fr', name: frMessages.language.name, flag: frMessages.language.flag },
-  { code: 'en', name: enMessages.language.name, flag: enMessages.language.flag },
-];
 
 interface LanguageSelectorProps {
   scrolled?: boolean;
@@ -104,7 +93,7 @@ export default function LanguageSelector({ scrolled = false }: LanguageSelectorP
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className="text-base">{language.flag}</span>
+              <CountryFlag country={language.flag} />
               <span className="text-sm font-medium">
                 {language.code === 'ar' ? ` ${language.name}` : language.name}
               </span>
